@@ -27,8 +27,10 @@ engine = create_engine(
     pool_recycle=280,     # renueva conexiones antes de que la nube las cierre
 )
 
+
 def crear_tablas():
     SQLModel.metadata.create_all(engine)
+
 
 def get_session():
     with Session(engine) as session:

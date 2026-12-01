@@ -478,8 +478,10 @@ export default function InstructorAsistencia() {
       const nuevosEstados = {};
 
       data.forEach((aprendiz) => {
-        nuevosEstados[aprendiz.Id_Apr] =
-          DESDE_BACKEND[aprendiz.Es_Asi] || "presente";
+        // Sin asistencia guardada: no se marca nada por defecto
+        if (DESDE_BACKEND[aprendiz.Es_Asi]) {
+          nuevosEstados[aprendiz.Id_Apr] = DESDE_BACKEND[aprendiz.Es_Asi];
+        }
       });
 
       setEstados(nuevosEstados);
@@ -525,6 +527,9 @@ export default function InstructorAsistencia() {
   // =====================================================
 
   function cambiarEstado(Id_Apr, estado) {
+    const aprendiz = aprendices.find((a) => a.Id_Apr === Id_Apr);
+    if (aprendiz && aprendiz.Es_Apr === false) return;
+
     setEstados((prev) => ({
       ...prev,
       [Id_Apr]: estado,
@@ -573,13 +578,25 @@ export default function InstructorAsistencia() {
       return;
     }
 
+    // Solo aprendices activos
+    const activos = aprendices.filter((a) => a.Es_Apr !== false);
+    const sinMarcar = activos.filter((a) => !estados[a.Id_Apr]);
+
+    if (activos.length > 0 && sinMarcar.length === activos.length) {
+      setMensaje({
+        tipo: "error",
+        texto: "Marca la asistencia de al menos un aprendiz antes de guardar.",
+      });
+      return;
+    }
+
     setGuardando(true);
     setMensaje(null);
 
     const nuevosSemaforos = { ...estadosAprendices };
 
     try {
-      for (const aprendiz of aprendices) {
+      for (const aprendiz of activos) {
         const estado = estados[aprendiz.Id_Apr];
 
         if (!estado) {
@@ -623,7 +640,10 @@ export default function InstructorAsistencia() {
 
       setMensaje({
         tipo: "exito",
-        texto: "Asistencia guardada correctamente.",
+        texto:
+          sinMarcar.length > 0
+            ? `Asistencia guardada. ${sinMarcar.length} aprendiz(es) quedaron sin marcar.`
+            : "Asistencia guardada correctamente.",
       });
     } catch (error) {
       console.error(error);
@@ -1084,10 +1104,26 @@ export default function InstructorAsistencia() {
                           ? COLOR_SEMAFORO[semaforo.semaforo]
                           : null;
 
+                        const inactivo = aprendiz.Es_Apr === false;
+
                         return (
                           <div
                             key={aprendiz.Id_Apr}
                             className="border rounded-3 p-3"
+                            style={
+                              inactivo
+                                ? {
+                                    backgroundColor: "#eceff3",
+                                    color: "#8a94a3",
+                                    opacity: 0.75,
+                                  }
+                                : undefined
+                            }
+                            title={
+                              inactivo
+                                ? "Aprendiz inactivo: no se puede registrar asistencia"
+                                : undefined
+                            }
                           >
                             <div className="row align-items-center">
                               {/* APRENDIZ */}
@@ -1096,7 +1132,13 @@ export default function InstructorAsistencia() {
                                 <div className="fw-bold d-flex align-items-center flex-wrap gap-2">
                                   {aprendiz.Nom_Apr} {aprendiz.Ape_Apr}
 
-                                  {semaforo && colores && (
+                                  {inactivo && (
+                                    <span className="badge rounded-pill bg-secondary">
+                                      Inactivo
+                                    </span>
+                                  )}
+
+                                  {!inactivo && semaforo && colores && (
                                     <span
                                       className="badge rounded-pill"
                                       style={{
@@ -1147,6 +1189,7 @@ export default function InstructorAsistencia() {
                                 <div className="d-flex flex-wrap gap-2">
                                   {ESTADOS.map((estado) => {
                                     const activo =
+                                      !inactivo &&
                                       estados[aprendiz.Id_Apr] === estado.valor;
 
                                     return (
@@ -1154,6 +1197,7 @@ export default function InstructorAsistencia() {
                                         key={`${aprendiz.Id_Apr}-${estado.valor}`}
                                         type="button"
                                         className="btn btn-sm"
+                                        disabled={inactivo}
                                         onClick={() =>
                                           cambiarEstado(
                                             aprendiz.Id_Apr,
@@ -1167,6 +1211,7 @@ export default function InstructorAsistencia() {
                                           color: activo ? estado.texto : "#27364b",
                                           border: `1px solid ${activo ? estado.color : "#d5dee8"}`,
                                           fontWeight: activo ? "600" : "400",
+                                          cursor: inactivo ? "not-allowed" : "pointer",
                                         }}
                                       >
                                         {estado.nombre}

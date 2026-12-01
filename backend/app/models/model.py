@@ -11,11 +11,11 @@ from sqlalchemy import (
     Index,
     CheckConstraint,
 )
-from sqlalchemy.orm import foreign
 
 # =========================================================
 # ENUMS
 # =========================================================
+
 
 class TipoIdentificacion(str, Enum):
     CC = "CC"
@@ -57,6 +57,8 @@ class TipoNotificacion(str, Enum):
     advertencia = "ADVERTENCIA_ACUMULADO"
     desercion = "DESERCION_RACHA"
     sin_lista = "LISTA_NO_LLAMADA"
+    riesgo_acumulado = "RIESGO_ACUMULADO"
+    riesgo_racha = "RIESGO_RACHA"
 
 
 # =========================================================
@@ -117,6 +119,13 @@ class Fichas(SQLModel, table=True):
     # Ya no se usa: la jornada se dejó de pedir (se mantiene opcional por compatibilidad)
     Jor_Fic: Optional[Jornada] = Field(default=None)
 
+    # Estado de la ficha: True = activa, False = desactivada
+    Es_Fic: bool = Field(
+        default=True,
+        nullable=False,
+        sa_column_kwargs={"server_default": "1"}
+    )
+
     Fec_Cre: datetime = Field(
         default_factory=datetime.utcnow
     )
@@ -147,6 +156,7 @@ class Fichas(SQLModel, table=True):
 # =========================================================
 # COMPETENCIA
 # =========================================================
+
 
 class Competencia(SQLModel, table=True):
     __tablename__ = "competencia"
@@ -376,6 +386,7 @@ class Aprendiz(SQLModel, table=True):
 # FICHA_INSTRUCTOR
 # =========================================================
 
+
 class FichaInstructor(SQLModel, table=True):
     __tablename__ = "Ficha_Instructor"
 
@@ -432,6 +443,7 @@ class FichaInstructor(SQLModel, table=True):
 # RESULTADO DE APRENDIZAJE
 # =========================================================
 
+
 class ResultadoAprendizaje(SQLModel, table=True):
     __tablename__ = "ResultadoAprendizaje"
 
@@ -469,6 +481,7 @@ class ResultadoAprendizaje(SQLModel, table=True):
 # =========================================================
 # ASISTENCIA
 # =========================================================
+
 
 class Asistencia(SQLModel, table=True):
     __tablename__ = "Asistencia"
@@ -556,6 +569,7 @@ class Asistencia(SQLModel, table=True):
 # =========================================================
 # NOTIFICACION
 # =========================================================
+
 
 class Notificacion(SQLModel, table=True):
     __tablename__ = "Notificacion"

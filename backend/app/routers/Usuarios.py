@@ -7,10 +7,9 @@ from sqlmodel import Session, select
 
 
 from database import get_session
-from models.model import  Aprendiz, Instructor, Administrador, TipoIdentificacion, Fichas, Carrera
+from models.model import Aprendiz, Instructor, Administrador, TipoIdentificacion, Fichas, Carrera
 
 from security import hash_contraseña
-from dependencias import verificar_administrador
 
 
 Router_usuarios = APIRouter(
@@ -21,6 +20,7 @@ Router_usuarios = APIRouter(
 # =========================================================
 # CREAR USUARIO
 # =========================================================
+
 
 class UsuarioCrear(BaseModel):
     rol: Literal["Aprendiz", "Instructor", "Administrador"]
@@ -40,6 +40,7 @@ class UsuarioCrear(BaseModel):
 # ACTUALIZAR USUARIO
 # =========================================================
 
+
 class UsuarioActualizar(BaseModel):
     nombre: Optional[str] = None
     apellido: Optional[str] = None
@@ -52,6 +53,21 @@ class UsuarioActualizar(BaseModel):
 # =========================================================
 # CREAR USUARIO
 # =========================================================
+
+
+def _validar_ficha_activa(session: Session, id_fic: Optional[int]):
+    """Impide vincular aprendices a una ficha desactivada."""
+    if id_fic is None:
+        return
+    ficha = session.get(Fichas, id_fic)
+    if not ficha:
+        raise HTTPException(status_code=404, detail="Ficha no encontrada")
+    if not ficha.Es_Fic:
+        raise HTTPException(
+            status_code=400,
+            detail="La ficha está desactivada; no se pueden vincular aprendices"
+        )
+
 
 @Router_usuarios.post("/crear")
 def crear_usuario(
@@ -80,6 +96,8 @@ def crear_usuario(
                 status_code=400,
                 detail="El documento o correo ya está registrado"
             )
+
+        _validar_ficha_activa(session, datos.Id_Fic)
 
         usuario = Aprendiz(
             Nom_Apr=datos.nombre,
@@ -167,6 +185,7 @@ def crear_usuario(
 # LISTAR APRENDICES
 # =========================================================
 
+
 @Router_usuarios.get("/aprendices")
 def listar_aprendices(
     session: Session = Depends(get_session)
@@ -199,12 +218,12 @@ def listar_aprendices(
             )
         })
 
-
     return resultado
 
 # =========================================================
 # OBTENER APRENDIZ
 # =========================================================
+
 
 @Router_usuarios.get("/aprendiz/{id_aprendiz}")
 def obtener_aprendiz(
@@ -212,7 +231,6 @@ def obtener_aprendiz(
     session: Session = Depends(get_session)
 ):
     aprendiz = session.get(Aprendiz, id_aprendiz)
-
 
     if not aprendiz:
         raise HTTPException(
@@ -245,6 +263,7 @@ def obtener_aprendiz(
 # LISTAR CARRERAS
 # =========================================================
 
+
 @Router_usuarios.get("/carreras")
 def listar_carreras(
     session: Session = Depends(get_session)
@@ -265,6 +284,7 @@ def listar_carreras(
 # =========================================================
 # LISTAR FICHAS
 # =========================================================
+
 
 @Router_usuarios.get("/fichas")
 def listar_fichas(
@@ -289,7 +309,8 @@ def listar_fichas(
             "Num_Fic": ficha.Num_Fic,
             "Jor_Fic": ficha.Jor_Fic,
             "Fec_inicio_Fic": ficha.Fec_inicio_Fic,
-            "Fec_Fin_Fic": ficha.Fec_Fin_Fic
+            "Fec_Fin_Fic": ficha.Fec_Fin_Fic,
+            "Es_Fic": ficha.Es_Fic
         }
         for ficha in fichas
     ]
@@ -297,6 +318,7 @@ def listar_fichas(
 # =========================================================
 # ACTUALIZAR APRENDIZ
 # =========================================================
+
 
 @Router_usuarios.put("/aprendiz/{id_aprendiz}")
 def actualizar_aprendiz(
@@ -331,7 +353,8 @@ def actualizar_aprendiz(
     if datos.contraseña is not None:
         usuario.Con_Apr = hash_contraseña(datos.contraseña)
 
-    if datos.Id_Fic is not None:
+    if datos.Id_Fic is not None and datos.Id_Fic != usuario.Id_Fic:
+        _validar_ficha_activa(session, datos.Id_Fic)
         usuario.Id_Fic = datos.Id_Fic
 
     session.add(usuario)
@@ -344,6 +367,7 @@ def actualizar_aprendiz(
 # =========================================================
 # DESACTIVAR APRENDIZ
 # =========================================================
+
 
 @Router_usuarios.patch("/aprendiz/{id_aprendiz}/desactivar")
 def desactivar_aprendiz(
@@ -363,7 +387,6 @@ def desactivar_aprendiz(
 
     session.add(usuario)
     session.commit()
-
 
     return {
         "mensaje": "Aprendiz desactivado correctamente"
@@ -398,38 +421,9 @@ def activar_aprendiz(
     }
 
 # =========================================================
-# OBTENER APRENDIZ POR ID
-# =========================================================
-
-@Router_usuarios.get("/aprendiz/{id_aprendiz}")
-def obtener_aprendiz(
-    id_aprendiz: int,
-    administrador=Depends(verificar_administrador),
-    session: Session = Depends(get_session)
-):
-    usuario = session.get(Aprendiz, id_aprendiz)
-
-
-    if not usuario:
-        raise HTTPException(
-            status_code=404,
-            detail="Aprendiz no encontrado"
-        )
-
-
-    return {
-        "Id_Apr": usuario.Id_Apr,
-        "Nom_Apr": usuario.Nom_Apr,
-        "Ape_Apr": usuario.Ape_Apr,
-        "Tip_ide_Apr": usuario.Tip_ide_Apr,
-        "Num_ide_Apr": usuario.Num_ide_Apr,
-        "Cor_Apr": usuario.Cor_Apr,
-        "Es_Apr": usuario.Es_Apr,
-        "Id_Fic": usuario.Id_Fic
-    }
-    # =========================================================
 # LISTAR INSTRUCTORES
 # =========================================================
+
 
 @Router_usuarios.get("/instructores")
 def listar_instructores(
@@ -455,6 +449,7 @@ def listar_instructores(
 # =========================================================
 # OBTENER INSTRUCTOR
 # =========================================================
+
 
 @Router_usuarios.get("/instructor/{id_instructor}")
 def obtener_instructor(
@@ -482,6 +477,7 @@ def obtener_instructor(
 # =========================================================
 # ACTUALIZAR INSTRUCTOR
 # =========================================================
+
 
 @Router_usuarios.put("/instructor/{id_instructor}")
 def actualizar_instructor(
@@ -526,6 +522,7 @@ def actualizar_instructor(
 # DESACTIVAR INSTRUCTOR
 # =========================================================
 
+
 @Router_usuarios.patch("/instructor/{id_instructor}/desactivar")
 def desactivar_instructor(
     id_instructor: int,
@@ -551,6 +548,7 @@ def desactivar_instructor(
 # ACTIVAR INSTRUCTOR
 # =========================================================
 
+
 @Router_usuarios.patch("/instructor/{id_instructor}/activar")
 def activar_instructor(
     id_instructor: int,
@@ -574,6 +572,7 @@ def activar_instructor(
 # =========================================================
 # LISTAR ADMINISTRADORES
 # =========================================================
+
 
 @Router_usuarios.get("/administradores")
 def listar_administradores(
@@ -599,6 +598,7 @@ def listar_administradores(
 # =========================================================
 # OBTENER ADMINISTRADOR
 # =========================================================
+
 
 @Router_usuarios.get("/administrador/{id_administrador}")
 def obtener_administrador(
@@ -626,6 +626,7 @@ def obtener_administrador(
 # =========================================================
 # ACTUALIZAR ADMINISTRADOR
 # =========================================================
+
 
 @Router_usuarios.put("/administrador/{id_administrador}")
 def actualizar_administrador(
@@ -670,6 +671,7 @@ def actualizar_administrador(
 # DESACTIVAR ADMINISTRADOR
 # =========================================================
 
+
 @Router_usuarios.patch("/administrador/{id_administrador}/desactivar")
 def desactivar_administrador(
     id_administrador: int,
@@ -694,6 +696,7 @@ def desactivar_administrador(
 # =========================================================
 # ACTIVAR ADMINISTRADOR
 # =========================================================
+
 
 @Router_usuarios.patch("/administrador/{id_administrador}/activar")
 def activar_administrador(

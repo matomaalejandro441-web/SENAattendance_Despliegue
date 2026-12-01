@@ -9,6 +9,7 @@ import {
 
 import PantallaCarga from "./components/PantallaCarga";
 import Footer from "./components/footer/Footer.jsx";
+import BotonFlotanteLogo from "./components/BotonFlotanteLogo";
 import Login from "./components/Login";
 import PasswordRecovery from "./components/PasswordRecovery";
 import RutaProtegida from "./components/RutaProtegida";
@@ -36,6 +37,7 @@ const ConfigFicha = lazy(() => import("./pages/Ficha/ConfigFicha"));
 const CreateF = lazy(() => import("./pages/Ficha/Create"));
 const EditF = lazy(() => import("./pages/Ficha/Edit"));
 const DeleteF = lazy(() => import("./pages/Ficha/Delete"));
+const EstadoF = lazy(() => import("./pages/Ficha/Estado"));
 const AsignarFicha = lazy(() => import("./pages/Ficha/AsignarFicha"));
 
 const CargaUsuarios = lazy(() => import("./pages/Coordinador/CargaUsuarios"));
@@ -349,6 +351,15 @@ function App() {
                 />
 
                 <Route
+                  path="/fichas/estado/:id"
+                  element={
+                    <RutaProtegida rolPermitido="Coordinador">
+                      <EstadoF />
+                    </RutaProtegida>
+                  }
+                />
+
+                <Route
                   path="/fichas/eliminar/:id"
                   element={
                     <RutaProtegida rolPermitido="Coordinador">
@@ -633,6 +644,7 @@ function App() {
         </div>
 
         <Footer />
+        <BotonFlotanteLogo />
       </div>
     </BrowserRouter>
   );
